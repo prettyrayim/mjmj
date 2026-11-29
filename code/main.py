@@ -2,609 +2,991 @@
 import streamlit as st
 import pandas as pd
 import numpy as np
+import requests
+import plotly.express as px
+import plotly.graph_objects as go
 
-# --------------------------------
-# 기본 설정
-# --------------------------------
+from sklearn.linear_model import LinearRegression
+from sklearn.model_selection import train_test_split
+from sklearn.metrics import mean_absolute_error, r2_score
+
+
+# ==========================================
+# 1. 기본 설정
+# ==========================================
+
 st.set_page_config(
-    page_title="기온과 오존 농도 탐구",
-    page_icon="🌤️",
+    page_title="대기 오존 농도 탐구",
+    page_icon="🌍",
     layout="wide"
 )
 
-st.title("🌤️ 기온과 일사량이 높아질수록 대기 중 오존 농도는 정말 증가할까?")
-st.caption("데이터 과학 탐구 | 화학·환경화학 | 2025년")
-
-st.markdown("""
-이 앱은 실제 기상 및 대기오염 데이터를 이용하여
-기온과 일사량이 대기 중 오존 농도에 미치는 영향을 분석합니다.
-""")
-
-# --------------------------------
-# 사이드바
-# --------------------------------
-st.sidebar.title("🔍 탐구 메뉴")
-
-menu = st.sidebar.radio(
-    "분석할 항목을 선택하세요.",
-    [
-        "탐구 개요",
-        "월별 극값 비교",
-        "기온과 오존 분석",
-        "일사량과 오존 분석",
-        "월별 종합 분석",
-        "결론 및 한계"
-    ]
+st.title("🌍 기온과 일사량이 높아질수록 대기 중 오존 농도는 정말 증가할까?")
+st.markdown(
+    "### 2025년 6월~8월 기상·대기오염 공공데이터 분석"
 )
 
-# --------------------------------
-# 사용자가 조사한 데이터
-# --------------------------------
-extreme_data = pd.DataFrame({
-    "월": ["6월", "7월", "8월"],
-    "최고 기온 날짜": ["6월 19일", "7월 24일", "8월 24일"],
-    "최고 기온(℃)": [33, np.nan, np.nan],
-    "최고 기온일 오존 농도": [0.0276, 0.0231, 0.0247],
-    "최고 오존 날짜": ["6월 5일", "7월 3일", "8월 16일"],
-    "최고 오존 농도": [0.0407, 0.0303, 0.0321]
-})
+st.markdown("""
+**연구 질문**
 
-# --------------------------------
-# 탐구 개요
-# --------------------------------
-if menu == "탐구 개요":
+기온과 일사량이 높아질수록 실제 대기 중 오존 농도도 증가할까?
 
-    st.header("1. 탐구 주제")
-
-    st.info(
-        "기온과 일사량이 높아질수록 대기 중 오존 농도는 정말 증가할까?"
-    )
-
-    st.subheader("주제 선정 이유")
-
-    st.write("""
-    여름철에는 오존주의보가 자주 발생한다는 점에 주목하였다.
-    오존은 햇빛에 의한 광화학 반응을 통해 생성되므로
-    기온과 일사량이 오존 농도에 어떤 영향을 미치는지 궁금해졌다.
-
-    이에 실제 기상 및 대기오염 데이터를 활용하여
-    기온과 일사량이 높아질수록 오존 농도도 증가하는지
-    확인하고자 본 주제를 선정하였다.
-    """)
-
-    st.subheader("화학적 배경")
-
-    st.write("""
-    대기 중 오존은 질소산화물(NOx)과 휘발성유기화합물(VOCs)이
-    햇빛에 의해 일으키는 광화학 반응과 관련이 있다.
-
-    따라서 오존 농도는 기온과 일사량뿐 아니라
-    전구물질의 농도, 풍속, 대기 정체 등
-    다양한 환경 요인의 영향을 받는다.
-    """)
-
-    st.subheader("탐구 과정")
-
-    steps = [
-        "공공데이터를 활용하여 기온·일사량·오존 농도 수집",
-        "분석에 필요한 변수 선택 및 데이터 정제",
-        "산점도와 상관계수를 이용한 관계 분석",
-        "회귀분석을 통한 변수 간 관계 파악",
-        "월별 비교 및 화학적 원인 해석"
-    ]
-
-    for i, step in enumerate(steps, 1):
-        st.write(f"**{i}.** {step}")
-
-# --------------------------------
-# 월별 극값 비교
-# --------------------------------
-elif menu == "월별 극값 비교":
-
-    st.header("2. 2025년 여름철 월별 극값 비교")
-
-    st.write(
-        "직접 조사한 월별 최고 기온일과 최고 오존 농도일의 자료입니다."
-    )
-
-    st.dataframe(
-        extreme_data,
-        use_container_width=True,
-        hide_index=True
-    )
-
-    st.subheader("최고 기온일의 오존 농도와 월별 최고 오존 농도")
-
-    chart_data = extreme_data.set_index("월")[
-        ["최고 기온일 오존 농도", "최고 오존 농도"]
-    ]
-
-    st.bar_chart(chart_data)
-
-    st.caption("단위: ppm")
-
-    st.subheader("월별 최고 오존 농도")
-
-    st.bar_chart(
-        extreme_data,
-        x="월",
-        y="최고 오존 농도"
-    )
-
-    st.subheader("분석 결과")
-
-    st.write("""
-    6월 19일에는 기온이 33℃로 가장 높았으며,
-    당시 오존 농도는 0.0276ppm이었다.
-    그러나 오존 농도는 6월 5일 0.0407ppm으로 가장 높았다.
-
-    7월 24일에는 기온이 가장 높았고,
-    당시 오존 농도는 0.0231ppm이었다.
-    반면 7월 3일 오존 농도가 0.0303ppm으로 가장 높았다.
-
-    8월 24일에도 기온이 가장 높았지만,
-    당시 오존 농도는 0.0247ppm이었다.
-    오존 농도는 8월 16일 0.0321ppm으로 가장 높았다.
-    """)
-
-    st.warning(
-        "세 달 모두 최고 기온일과 최고 오존 농도일이 일치하지 않았다. "
-        "다만 극값 날짜 비교만으로 기온과 오존 농도의 전체적인 "
-        "상관관계를 판단할 수는 없다."
-    )
-
-# --------------------------------
-# CSV 데이터 업로드 및 분석
-# --------------------------------
-else:
-
-    st.header("📊 실제 관측 데이터 분석")
-
-    st.write("""
-    기온·오존 농도·일사량이 포함된 CSV 파일을 업로드하세요.
-    업로드한 데이터로 산점도, 상관계수, 회귀분석을 수행합니다.
-    """)
-
-    uploaded = st.file_uploader(
-        "관측 데이터 CSV 파일",
-        type=["csv"]
-    )
-
-    if uploaded is None:
-
-        st.info(
-            "CSV 파일을 업로드하면 해당 분석 메뉴를 이용할 수 있습니다."
-        )
-
-    else:
-
-        df = None
-
-        for encoding in ["utf-8-sig", "cp949", "euc-kr"]:
-
-            try:
-                uploaded.seek(0)
-                df = pd.read_csv(uploaded, encoding=encoding)
-                break
-
-            except UnicodeDecodeError:
-                continue
-
-        if df is None:
-
-            st.error("CSV 파일을 읽지 못했습니다.")
-            st.stop()
-
-        st.subheader("1. 데이터 열 설정")
-
-        columns = list(df.columns)
-
-        def find_column(candidates):
-
-            for candidate in candidates:
-
-                for col in columns:
-
-                    if str(col).strip().lower() == candidate.lower():
-                        return col
-
-            return columns[0]
-
-        date_candidates = [
-            "날짜", "일시", "측정일시", "date", "datetime"
-        ]
-
-        temp_candidates = [
-            "기온", "평균기온", "평균 기온",
-            "기온(℃)", "temperature", "temp"
-        ]
-
-        ozone_candidates = [
-            "오존농도", "오존 농도", "오존",
-            "o3", "ozone", "o₃"
-        ]
-
-        solar_candidates = [
-            "일사량", "합계 일사량",
-            "일사량(mj/m2)", "solar radiation"
-        ]
-
-        c1, c2 = st.columns(2)
-
-        with c1:
-
-            date_col = st.selectbox(
-                "날짜 열",
-                columns,
-                index=columns.index(find_column(date_candidates))
-            )
-
-            temp_col = st.selectbox(
-                "기온 열",
-                columns,
-                index=columns.index(find_column(temp_candidates))
-            )
-
-        with c2:
-
-            ozone_col = st.selectbox(
-                "오존 농도 열",
-                columns,
-                index=columns.index(find_column(ozone_candidates))
-            )
-
-            solar_options = ["없음"] + columns
-
-            solar_default = find_column(solar_candidates)
-
-            solar_col = st.selectbox(
-                "일사량 열 (없으면 없음 선택)",
-                solar_options,
-                index=(
-                    solar_options.index(solar_default)
-                    if solar_default in columns
-                    else 0
-                )
-            )
-
-        # --------------------------------
-        # 데이터 정제
-        # --------------------------------
-
-        data = pd.DataFrame()
-
-        data["날짜"] = pd.to_datetime(
-            df[date_col].astype(str),
-            errors="coerce"
-        )
-
-        data["기온"] = pd.to_numeric(
-            df[temp_col].astype(str).str.replace(",", ""),
-            errors="coerce"
-        )
-
-        data["오존농도"] = pd.to_numeric(
-            df[ozone_col].astype(str).str.replace(",", ""),
-            errors="coerce"
-        )
-
-        if solar_col != "없음":
-
-            data["일사량"] = pd.to_numeric(
-                df[solar_col].astype(str).str.replace(",", ""),
-                errors="coerce"
-            )
-
-        data = data.replace([-999, -9999], np.nan)
-
-        data = data.dropna(
-            subset=["날짜", "기온", "오존농도"]
-        )
-
-        data = data[
-            (data["오존농도"] >= 0) &
-            (data["기온"].between(-60, 60))
-        ]
-
-        if data.empty:
-
-            st.error("유효한 관측 데이터가 없습니다.")
-            st.stop()
-
-        data["월"] = data["날짜"].dt.month
-
-        st.success(
-            f"데이터 정제 완료! 유효한 관측 자료: {len(data)}개"
-        )
-
-        st.subheader("데이터 미리보기")
-
-        st.dataframe(
-            data.head(20),
-            use_container_width=True
-        )
-
-        # --------------------------------
-        # 분석 메뉴 1: 기온과 오존
-        # --------------------------------
-
-        if menu == "기온과 오존 분석":
-
-            st.header("3. 기온과 오존 농도의 관계")
-
-            correlation = data["기온"].corr(
-                data["오존농도"]
-            )
-
-            a, b = st.columns(2)
-
-            a.metric(
-                "기온과 오존의 상관계수",
-                f"{correlation:.4f}"
-            )
-
-            if correlation > 0:
-                b.metric("관계 방향", "양의 상관관계")
-
-            elif correlation < 0:
-                b.metric("관계 방향", "음의 상관관계")
-
-            else:
-                b.metric("관계 방향", "상관관계 없음")
-
-            st.subheader("기온과 오존 농도 산점도")
-
-            st.scatter_chart(
-                data,
-                x="기온",
-                y="오존농도"
-            )
-
-            st.caption(
-                "각 점은 하나의 관측 자료를 나타냅니다. "
-                "상관계수는 -1부터 1 사이의 값입니다."
-            )
-
-            if (
-                len(data) >= 3
-                and data["기온"].nunique() >= 2
-            ):
-
-                slope, intercept = np.polyfit(
-                    data["기온"],
-                    data["오존농도"],
-                    1
-                )
-
-                predicted = (
-                    slope * data["기온"] + intercept
-                )
-
-                ss_res = (
-                    (data["오존농도"] - predicted) ** 2
-                ).sum()
-
-                ss_tot = (
-                    (data["오존농도"] -
-                     data["오존농도"].mean()) ** 2
-                ).sum()
-
-                r2 = (
-                    1 - ss_res / ss_tot
-                    if ss_tot != 0 else np.nan
-                )
-
-                st.subheader("회귀분석")
-
-                c1, c2 = st.columns(2)
-
-                c1.metric("회귀 기울기", f"{slope:.6f}")
-
-                c2.metric(
-                    "결정계수 R²",
-                    f"{r2:.4f}" if pd.notna(r2) else "계산 불가"
-                )
-
-                st.write(
-                    f"회귀식: 오존 농도 = "
-                    f"{slope:.6f} × 기온 + ({intercept:.6f})"
-                )
-
-                x_grid = np.linspace(
-                    data["기온"].min(),
-                    data["기온"].max(),
-                    100
-                )
-
-                regression = pd.DataFrame({
-                    "기온": x_grid,
-                    "회귀선": slope * x_grid + intercept
-                })
-
-                st.subheader("회귀직선")
-
-                st.line_chart(
-                    regression,
-                    x="기온",
-                    y="회귀선"
-                )
-
-        # --------------------------------
-        # 분석 메뉴 2: 일사량과 오존
-        # --------------------------------
-
-        elif menu == "일사량과 오존 분석":
-
-            st.header("4. 일사량과 오존 농도의 관계")
-
-            if "일사량" not in data.columns:
-
-                st.warning(
-                    "일사량 열을 선택한 CSV 파일을 업로드하세요."
-                )
-
-            else:
-
-                solar_data = data.dropna(
-                    subset=["일사량", "오존농도"]
-                )
-
-                if (
-                    len(solar_data) < 3
-                    or solar_data["일사량"].nunique() < 2
-                ):
-
-                    st.warning(
-                        "일사량 분석에 필요한 데이터가 부족합니다."
-                    )
-
-                else:
-
-                    corr = solar_data["일사량"].corr(
-                        solar_data["오존농도"]
-                    )
-
-                    st.metric(
-                        "일사량과 오존 농도의 상관계수",
-                        f"{corr:.4f}"
-                    )
-
-                    st.subheader("일사량과 오존 농도 산점도")
-
-                    st.scatter_chart(
-                        solar_data,
-                        x="일사량",
-                        y="오존농도"
-                    )
-
-                    st.write("""
-                    산점도의 분포와 상관계수를 통해
-                    일사량과 오존 농도 사이의 관계를 살펴볼 수 있습니다.
-                    """)
-
-        # --------------------------------
-        # 분석 메뉴 3: 월별 종합 분석
-        # --------------------------------
-
-        elif menu == "월별 종합 분석":
-
-            st.header("5. 월별 종합 분석")
-
-            monthly = data.groupby("월").agg(
-                평균기온=("기온", "mean"),
-                평균오존=("오존농도", "mean"),
-                최고오존=("오존농도", "max"),
-                관측수=("오존농도", "count")
-            )
-
-            st.subheader("월별 통계표")
-
-            st.dataframe(
-                monthly.round(4),
-                use_container_width=True
-            )
-
-            st.subheader("월별 평균 기온")
-
-            st.bar_chart(monthly, y="평균기온")
-
-            st.subheader("월별 평균 오존 농도")
-
-            st.bar_chart(monthly, y="평균오존")
-
-            st.subheader("월별 최고 오존 농도")
-
-            st.bar_chart(monthly, y="최고오존")
-
-            st.subheader("날짜별 기온 변화")
-
-            temperature_chart = data.sort_values("날짜").set_index("날짜")
-
-            st.line_chart(
-                temperature_chart["기온"]
-            )
-
-            st.subheader("날짜별 오존 농도 변화")
-
-            st.line_chart(
-                temperature_chart["오존농도"]
-            )
-
-        # --------------------------------
-        # 결론 및 한계
-        # --------------------------------
-
-        elif menu == "결론 및 한계":
-
-            st.header("6. 탐구 결과 해석")
-
-            st.write("""
-            데이터 분석 결과를 바탕으로 기온과 일사량이
-            오존 농도에 미치는 영향을 해석합니다.
-            """)
-
-            if len(data) >= 3:
-
-                corr = data["기온"].corr(
-                    data["오존농도"]
-                )
-
-                st.metric(
-                    "기온과 오존의 상관계수",
-                    f"{corr:.4f}"
-                )
-
-                if corr > 0:
-                    st.write(
-                        "기온과 오존 농도 사이에 양의 상관관계가 관찰됩니다."
-                    )
-
-                elif corr < 0:
-                    st.write(
-                        "기온과 오존 농도 사이에 음의 상관관계가 관찰됩니다."
-                    )
-
-                else:
-                    st.write(
-                        "뚜렷한 선형 상관관계가 관찰되지 않습니다."
-                    )
-
-            st.warning("""
-            [탐구의 한계]
-
-            1. 기온과 오존 농도의 상관관계가 인과관계를 의미하지는 않는다.
-            2. 일사량, 풍속, 질소산화물, 휘발성유기화합물 등의
-               영향을 충분히 통제하지 못할 수 있다.
-            3. 관측 기간과 관측소의 위치에 따라 결과가 달라질 수 있다.
-            """)
-
-            st.subheader("후속 탐구")
-
-            st.write("""
-            1. 일사량과 풍속을 추가한 다중회귀분석
-            2. 질소산화물과 휘발성유기화합물의 영향 분석
-            3. 여러 해의 데이터를 활용한 계절별 비교
-            """)
-
-        # --------------------------------
-        # 데이터 다운로드
-        # --------------------------------
-
-        st.divider()
-
-        st.download_button(
-            "📥 정제된 데이터 다운로드",
-            data.to_csv(index=False).encode("utf-8-sig"),
-            file_name="ozone_analysis.csv",
-            mime="text/csv"
-        )
-
-# --------------------------------
-# 하단
-# --------------------------------
+본 탐구에서는 에어코리아와 기상청의 공공데이터를 활용하여
+기온과 일사량이 오존 농도에 미치는 영향을 회귀분석으로 알아본다.
+""")
 
 st.divider()
 
-st.caption(
-    "데이터 과학 탐구 | 기온·일사량과 대기 중 오존 농도의 관계"
+
+# ==========================================
+# 2. 탐구 배경
+# ==========================================
+
+st.header("Ⅰ. 탐구 배경 및 목적")
+
+st.write("""
+평소 대기 오염 문제가 우리의 일상생활과 건강에 미치는 영향에
+관심이 있었으며, 특히 여름철에 오존 주의보가 자주 발령되는
+현상에 주목하였다.
+
+오존은 햇빛에 의한 광화학 반응을 통해 생성되는 물질이라는
+점에서 기온과 일사량이 오존 농도에 미치는 영향을 구체적으로
+알아보고자 하였다.
+
+이에 기온과 일사량이 높아질수록 실제 대기 중 오존 농도도
+증가하는지 공공데이터를 활용해 분석하고,
+화학적 반응 원리와 실제 환경 현상 사이의 관계를
+데이터에 근거하여 탐구하고자 한다.
+""")
+
+st.info(
+    "분석 기간: 2025년 6월 1일 ~ 8월 31일"
 )
+
+st.divider()
+
+
+# ==========================================
+# 3. 데이터 업로드
+# ==========================================
+
+st.header("Ⅱ. 데이터 수집 및 전처리")
+
+st.write("""
+에어코리아에서 내려받은 2025년 6월, 7월, 8월
+대기오염 측정 자료를 업로드해 주세요.
+
+기온과 일사량은 Open-Meteo의 과거 기상 관측 자료를
+가져와 시간별로 결합합니다.
+""")
+
+uploaded_files = st.file_uploader(
+    "대기오염 엑셀 파일 3개를 선택하세요.",
+    type=["xlsx", "xls"],
+    accept_multiple_files=True
+)
+
+# 분석 지역
+location = st.text_input(
+    "기상 자료를 가져올 지역",
+    value="서울"
+)
+
+
+# ==========================================
+# 4. 데이터 열 자동 탐색
+# ==========================================
+
+def find_column(df, candidates):
+    for col in df.columns:
+        name = str(col).strip().lower()
+        if any(key.lower() in name for key in candidates):
+            return col
+    return None
+
+
+def load_air_data(files):
+
+    frames = []
+
+    for file in files:
+        temp = pd.read_excel(file)
+        temp.columns = temp.columns.astype(str).str.strip()
+
+        frames.append(temp)
+
+    df = pd.concat(frames, ignore_index=True)
+
+    # 날짜 및 시간
+    date_col = find_column(
+        df,
+        ["측정일시", "날짜", "date"]
+    )
+
+    if date_col is None:
+        raise ValueError("측정일시 열을 찾을 수 없습니다.")
+
+    # 오존
+    ozone_col = find_column(
+        df,
+        ["오존농도", "오존", "o3"]
+    )
+
+    if ozone_col is None:
+        raise ValueError("오존 농도 열을 찾을 수 없습니다.")
+
+    # 측정소
+    station_col = find_column(
+        df,
+        ["측정소명", "측정소"]
+    )
+
+    # 이산화질소
+    no2_col = find_column(
+        df,
+        ["이산화질소농도", "이산화질소", "no2"]
+    )
+
+    # 날짜 변환
+    raw_date = df[date_col].astype(str).str.replace(
+        r"\.0$", "", regex=True
+    )
+
+    parsed = pd.to_datetime(
+        raw_date,
+        format="%Y%m%d%H",
+        errors="coerce"
+    )
+
+    if parsed.isna().all():
+        parsed = pd.to_datetime(
+            df[date_col],
+            errors="coerce"
+        )
+
+    df["일시"] = parsed
+
+    df["오존"] = pd.to_numeric(
+        df[ozone_col], errors="coerce"
+    )
+
+    if no2_col is not None:
+        df["이산화질소"] = pd.to_numeric(
+            df[no2_col], errors="coerce"
+        )
+
+    if station_col is not None:
+        df["측정소"] = df[station_col].astype(str)
+
+    else:
+        df["측정소"] = "전체 측정소 평균"
+
+    df = df.dropna(subset=["일시", "오존"])
+
+    # 분석 기간 제한
+    df = df[
+        (df["일시"] >= "2025-06-01") &
+        (df["일시"] < "2025-09-01")
+    ]
+
+    return df
+
+
+# ==========================================
+# 5. 기상 자료 수집
+# ==========================================
+
+@st.cache_data(ttl=3600)
+def get_weather(city):
+
+    # 지역 좌표 검색
+    geo_url = "https://geocoding-api.open-meteo.com/v1/search"
+
+    geo_response = requests.get(
+        geo_url,
+        params={
+            "name": city,
+            "count": 1,
+            "language": "ko",
+            "format": "json"
+        },
+        timeout=30
+    )
+
+    geo_response.raise_for_status()
+
+    geo_data = geo_response.json()
+
+    if not geo_data.get("results"):
+        raise ValueError("해당 지역의 좌표를 찾지 못했습니다.")
+
+    place = geo_data["results"][0]
+
+    latitude = place["latitude"]
+    longitude = place["longitude"]
+
+    # 과거 기상 자료
+    url = "https://archive-api.open-meteo.com/v1/archive"
+
+    response = requests.get(
+        url,
+        params={
+            "latitude": latitude,
+            "longitude": longitude,
+            "start_date": "2025-06-01",
+            "end_date": "2025-08-31",
+            "hourly": (
+                "temperature_2m,"
+                "shortwave_radiation,"
+                "wind_speed_10m"
+            ),
+            "timezone": "Asia/Seoul"
+        },
+        timeout=60
+    )
+
+    response.raise_for_status()
+
+    data = response.json()["hourly"]
+
+    weather = pd.DataFrame({
+        "일시": pd.to_datetime(data["time"]),
+        "기온": data["temperature_2m"],
+        "일사량": data["shortwave_radiation"],
+        "풍속": data["wind_speed_10m"]
+    })
+
+    return weather, place
+
+
+# ==========================================
+# 6. 분석 실행
+# ==========================================
+
+if uploaded_files:
+
+    try:
+        air = load_air_data(uploaded_files)
+
+        st.subheader("데이터 확인")
+
+        st.write(
+            f"업로드된 자료: {len(uploaded_files)}개"
+        )
+
+        st.write(
+            f"대기오염 원자료: {len(air):,}행"
+        )
+
+        # 측정소 선택
+        stations = sorted(air["측정소"].dropna().unique())
+
+        selected_station = st.selectbox(
+            "분석할 측정소 선택",
+            stations
+        )
+
+        selected_air = air[
+            air["측정소"] == selected_station
+        ].copy()
+
+        # 기상 자료
+        with st.spinner("과거 기상 자료를 수집하고 있습니다..."):
+
+            weather, place = get_weather(location)
+
+        st.success(
+            f"{place['name']}의 기상 자료를 수집했습니다."
+        )
+
+        # 날짜와 시간을 기준으로 결합
+        data = pd.merge(
+            selected_air,
+            weather,
+            on="일시",
+            how="inner"
+        )
+
+        data = data.replace(
+            [np.inf, -np.inf],
+            np.nan
+        )
+
+        data = data.dropna(
+            subset=["오존", "기온", "일사량", "풍속"]
+        )
+
+        # 이상 범위 및 결측 확인
+        data = data[
+            (data["오존"] >= 0) &
+            (data["오존"] <= 0.5)
+        ]
+
+        if len(data) < 10:
+            st.error(
+                "결합된 데이터가 부족합니다. "
+                "측정소와 기상 지역이 일치하는지 확인해 주세요."
+            )
+            st.stop()
+
+        data["월"] = data["일시"].dt.month
+        data["날짜"] = data["일시"].dt.date
+
+        st.success(
+            f"최종 결합 데이터: {len(data):,}행"
+        )
+
+        st.caption(
+            "기온·일사량은 입력한 지역의 기상 자료입니다. "
+            "선택한 대기 측정소와 같은 위치가 아닐 경우 "
+            "공간적 차이가 분석 결과에 영향을 줄 수 있습니다."
+        )
+
+        st.divider()
+
+
+        # ==================================
+        # 7. 데이터 개요
+        # ==================================
+
+        st.header("Ⅲ. 데이터 분석 결과")
+
+        c1, c2, c3, c4 = st.columns(4)
+
+        c1.metric(
+            "분석 데이터",
+            f"{len(data):,}개"
+        )
+
+        c2.metric(
+            "평균 기온",
+            f"{data['기온'].mean():.2f} ℃"
+        )
+
+        c3.metric(
+            "평균 일사량",
+            f"{data['일사량'].mean():.2f} W/m²"
+        )
+
+        c4.metric(
+            "평균 오존 농도",
+            f"{data['오존'].mean():.4f} ppm"
+        )
+
+        st.subheader("1. 시간별 데이터")
+
+        st.dataframe(
+            data[
+                ["일시", "기온", "일사량",
+                 "풍속", "오존"]
+            ].head(20),
+            use_container_width=True
+        )
+
+
+        # ==================================
+        # 8. 그래프 1: 기온과 오존
+        # ==================================
+
+        st.divider()
+
+        st.subheader(
+            "2. 기온과 오존 농도의 관계"
+        )
+
+        fig1 = px.scatter(
+            data,
+            x="기온",
+            y="오존",
+            trendline="ols",
+            color="월",
+            title="기온에 따른 오존 농도 변화",
+            labels={
+                "기온": "기온 (℃)",
+                "오존": "오존 농도 (ppm)",
+                "월": "월"
+            }
+        )
+
+        st.plotly_chart(
+            fig1,
+            use_container_width=True
+        )
+
+        corr_temp = data["기온"].corr(data["오존"])
+
+        st.write(
+            f"기온과 오존 농도의 상관계수: "
+            f"**{corr_temp:.3f}**"
+        )
+
+        if corr_temp > 0:
+            st.write(
+                "분석 자료에서는 기온과 오존 농도 사이에 "
+                "양의 상관관계가 나타났습니다."
+            )
+        elif corr_temp < 0:
+            st.write(
+                "분석 자료에서는 기온과 오존 농도 사이에 "
+                "음의 상관관계가 나타났습니다."
+            )
+        else:
+            st.write(
+                "분석 자료에서는 뚜렷한 선형 상관관계가 "
+                "나타나지 않았습니다."
+            )
+
+
+        # ==================================
+        # 9. 그래프 2: 일사량과 오존
+        # ==================================
+
+        st.divider()
+
+        st.subheader(
+            "3. 일사량과 오존 농도의 관계"
+        )
+
+        fig2 = px.scatter(
+            data,
+            x="일사량",
+            y="오존",
+            trendline="ols",
+            color="월",
+            title="일사량에 따른 오존 농도 변화",
+            labels={
+                "일사량": "일사량 (W/m²)",
+                "오존": "오존 농도 (ppm)",
+                "월": "월"
+            }
+        )
+
+        st.plotly_chart(
+            fig2,
+            use_container_width=True
+        )
+
+        corr_solar = data["일사량"].corr(
+            data["오존"]
+        )
+
+        st.write(
+            f"일사량과 오존 농도의 상관계수: "
+            f"**{corr_solar:.3f}**"
+        )
+
+
+        # ==================================
+        # 10. 그래프 3: 월별 오존 농도
+        # ==================================
+
+        st.divider()
+
+        st.subheader(
+            "4. 월별 평균 오존 농도 변화"
+        )
+
+        monthly = (
+            data.groupby("월")["오존"]
+            .mean()
+            .reset_index()
+        )
+
+        fig3 = px.line(
+            monthly,
+            x="월",
+            y="오존",
+            markers=True,
+            title="2025년 6~8월 월별 평균 오존 농도",
+            labels={
+                "월": "월",
+                "오존": "평균 오존 농도 (ppm)"
+            }
+        )
+
+        st.plotly_chart(
+            fig3,
+            use_container_width=True
+        )
+
+
+        # ==================================
+        # 11. 그래프 4: 월별 기온과 일사량
+        # ==================================
+
+        st.subheader(
+            "5. 월별 기온과 일사량 변화"
+        )
+
+        monthly_weather = (
+            data.groupby("월")[
+                ["기온", "일사량"]
+            ].mean().reset_index()
+        )
+
+        fig4 = go.Figure()
+
+        fig4.add_trace(
+            go.Bar(
+                x=monthly_weather["월"],
+                y=monthly_weather["기온"],
+                name="평균 기온 (℃)"
+            )
+        )
+
+        fig4.add_trace(
+            go.Scatter(
+                x=monthly_weather["월"],
+                y=monthly_weather["일사량"],
+                name="평균 일사량 (W/m²)",
+                yaxis="y2",
+                mode="lines+markers"
+            )
+        )
+
+        fig4.update_layout(
+            title="월별 기온 및 일사량 변화",
+            xaxis_title="월",
+            yaxis=dict(
+                title="기온 (℃)"
+            ),
+            yaxis2=dict(
+                title="일사량 (W/m²)",
+                overlaying="y",
+                side="right"
+            ),
+            legend=dict(
+                orientation="h",
+                y=1.12
+            )
+        )
+
+        st.plotly_chart(
+            fig4,
+            use_container_width=True
+        )
+
+
+        # ==================================
+        # 12. 회귀분석
+        # ==================================
+
+        st.divider()
+
+        st.header("Ⅳ. 회귀분석 및 모델 평가")
+
+        st.write("""
+        기온과 일사량이 오존 농도에 미치는 영향을
+        정량적으로 알아보기 위해 회귀분석을 실시한다.
+        
+        - 독립변수: 기온, 일사량
+        - 종속변수: 오존 농도
+        - 학습 데이터: 80%
+        - 평가 데이터: 20%
+        """)
+
+        # 시간 순서대로 분할
+        data = data.sort_values("일시").reset_index(
+            drop=True
+        )
+
+        split = int(len(data) * 0.8)
+
+        train = data.iloc[:split]
+        test = data.iloc[split:]
+
+        y_train = train["오존"]
+        y_test = test["오존"]
+
+        # 기준선 모델
+        baseline_pred = np.full(
+            len(test),
+            y_train.mean()
+        )
+
+        # 단순선형회귀
+        X_simple_train = train[["기온"]]
+        X_simple_test = test[["기온"]]
+
+        simple_model = LinearRegression()
+
+        simple_model.fit(
+            X_simple_train,
+            y_train
+        )
+
+        simple_pred = simple_model.predict(
+            X_simple_test
+        )
+
+        # 다중선형회귀
+        features = ["기온", "일사량", "풍속"]
+
+        # 이산화질소 자료가 존재할 경우 추가
+        if "이산화질소" in data.columns:
+            if data["이산화질소"].notna().all():
+                features.append("이산화질소")
+
+        X_multi_train = train[features]
+        X_multi_test = test[features]
+
+        multi_model = LinearRegression()
+
+        multi_model.fit(
+            X_multi_train,
+            y_train
+        )
+
+        multi_pred = multi_model.predict(
+            X_multi_test
+        )
+
+        # 성능 평가
+        def evaluate(actual, predicted):
+
+            mae = mean_absolute_error(
+                actual, predicted
+            )
+
+            r2 = r2_score(
+                actual, predicted
+            )
+
+            return mae, r2
+
+        base_mae, base_r2 = evaluate(
+            y_test, baseline_pred
+        )
+
+        simple_mae, simple_r2 = evaluate(
+            y_test, simple_pred
+        )
+
+        multi_mae, multi_r2 = evaluate(
+            y_test, multi_pred
+        )
+
+        result = pd.DataFrame({
+            "모델": [
+                "평균 기준선",
+                "단순선형회귀",
+                "다중선형회귀"
+            ],
+            "MAE": [
+                base_mae,
+                simple_mae,
+                multi_mae
+            ],
+            "R²": [
+                base_r2,
+                simple_r2,
+                multi_r2
+            ]
+        })
+
+        st.subheader("모델 성능 비교")
+
+        st.dataframe(
+            result.style.format({
+                "MAE": "{:.5f}",
+                "R²": "{:.4f}"
+            }),
+            use_container_width=True
+        )
+
+        fig5 = px.bar(
+            result,
+            x="모델",
+            y="MAE",
+            color="모델",
+            title="모델별 평균절대오차(MAE) 비교",
+            labels={
+                "MAE": "평균절대오차",
+                "모델": "회귀 모델"
+            }
+        )
+
+        st.plotly_chart(
+            fig5,
+            use_container_width=True
+        )
+
+        st.write("""
+        **평가 지표의 의미**
+
+        - MAE: 실제 오존 농도와 예측값의 평균적인 차이이다.
+          값이 작을수록 예측 오차가 작다.
+        - R²: 모델이 종속변수의 변동을 얼마나 설명하는지
+          나타내는 지표이다. 일반적으로 1에 가까울수록
+          설명력이 높다.
+        """)
+
+        if multi_mae < simple_mae:
+            st.success(
+                "다중선형회귀가 단순선형회귀보다 "
+                "평가 데이터에서 오차가 작게 나타났습니다."
+            )
+        else:
+            st.info(
+                "다중선형회귀가 단순선형회귀보다 "
+                "평가 데이터에서 오차가 작지는 않았습니다."
+            )
+
+        if multi_mae < base_mae:
+            st.write(
+                "다중선형회귀는 평균 기준선보다 "
+                "예측 오차가 작았습니다."
+            )
+        else:
+            st.write(
+                "다중선형회귀는 평균 기준선보다 "
+                "예측 오차가 작지 않았습니다."
+            )
+
+        st.caption(
+            "R²는 평가 데이터에서 계산하므로 음수가 나올 수도 있습니다. "
+            "음수는 기준선보다 예측 성능이 낮을 수 있음을 의미합니다."
+        )
+
+
+        # ==================================
+        # 13. 탐구 보고서의 기존 수치
+        # ==================================
+
+        st.divider()
+
+        st.header("Ⅴ. 보고서에 기록한 월별 주요 관측 결과")
+
+        st.write(
+            "아래 수치는 팀이 기존 분석에서 정리한 "
+            "월별 최고 기온일과 최고 오존 농도일이다."
+        )
+
+        records = pd.DataFrame({
+            "월": ["6월", "7월", "8월"],
+            "최고 기온 날짜": [
+                "6월 19일",
+                "7월 24일",
+                "8월 24일"
+            ],
+            "최고 기온": [
+                "33℃",
+                "기존 기록 참조",
+                "기존 기록 참조"
+            ],
+            "해당 날짜 오존": [
+                "0.0276 ppm",
+                "0.0231 ppm",
+                "0.0247 ppm"
+            ],
+            "최고 오존 날짜": [
+                "6월 5일",
+                "7월 3일",
+                "8월 16일"
+            ],
+            "최고 오존 농도": [
+                "0.0407 ppm",
+                "0.0303 ppm",
+                "0.0321 ppm"
+            ]
+        })
+
+        st.dataframe(
+            records,
+            use_container_width=True,
+            hide_index=True
+        )
+
+        st.warning(
+            "이 표는 기존에 정리한 보고서 수치를 표시한 것이며, "
+            "현재 업로드한 자료로 다시 계산한 결과와는 "
+            "측정소 및 집계 기준에 따라 차이가 있을 수 있다."
+        )
+
+
+        # ==================================
+        # 14. 인사이트
+        # ==================================
+
+        st.divider()
+
+        st.header("Ⅵ. 탐구 결과 및 인사이트")
+
+        st.subheader(
+            "인사이트 1. 최고 기온과 최고 오존 농도는 일치하지 않는다."
+        )
+
+        st.write("""
+        6~8월 모두 최고 기온이 나타난 날짜와
+        최고 오존 농도가 나타난 날짜가 달랐다.
+
+        이를 통해 기온만으로 오존 농도의 최고점을
+        예측하기 어렵다는 사실을 확인할 수 있다.
+        """)
+
+        st.subheader(
+            "인사이트 2. 오존 농도의 최고점은 월별로 다르게 나타난다."
+        )
+
+        st.write("""
+        최고 오존 농도는 6월 5일 0.0407ppm,
+        7월 3일 0.0303ppm, 8월 16일 0.0321ppm으로 나타났다.
+
+        월별로 최고 농도가 다르게 나타났다는 점에서
+        계절 내 환경 조건의 변화도 고려할 필요가 있다.
+        """)
+
+        st.subheader(
+            "인사이트 3. 오존 농도는 여러 요인의 영향을 받는다."
+        )
+
+        st.write("""
+        기온과 오존 농도의 관계를 정확히 파악하려면
+        기온뿐 아니라 일사량, 질소산화물 등의 변수도
+        함께 분석해야 한다.
+
+        따라서 단일 요인만으로 환경 현상을 설명하는 데에는
+        한계가 있음을 알 수 있다.
+        """)
+
+
+        # ==================================
+        # 15. 화학적 원리
+        # ==================================
+
+        st.divider()
+
+        st.header("Ⅶ. 화학적 원리와 연결")
+
+        st.write("""
+        대기 중 오존은 질소산화물(NOx)과 휘발성유기화합물(VOCs)이
+        햇빛을 받아 일으키는 광화학 반응과 밀접한 관련이 있다.
+
+        대표적인 과정은 다음과 같다.
+        """)
+
+        st.latex(
+            r"NO_2 + h\\nu \\rightarrow NO + O"
+        )
+
+        st.latex(
+            r"O + O_2 + M \\rightarrow O_3 + M"
+        )
+
+        st.write("""
+        이 과정에서 햇빛은 이산화질소의 광분해를 일으키며,
+        생성된 산소 원자는 산소 분자와 결합하여 오존을 형성한다.
+
+        하지만 생성된 오존은 다시 일산화질소와 반응할 수 있으며,
+        실제 대기에서는 질소산화물과 휘발성유기화합물의
+        복잡한 반응이 함께 일어난다.
+
+        따라서 기온이나 일사량이 높다는 사실만으로
+        오존 농도가 반드시 높아진다고 단정할 수 없다.
+        """)
+
+
+        # ==================================
+        # 16. 한계
+        # ==================================
+
+        st.divider()
+
+        st.header("Ⅷ. 탐구의 한계")
+
+        st.subheader("1. 분석 기간의 한계")
+
+        st.write("""
+        2025년 6월부터 8월까지 총 3개월의 자료만을 분석하였다.
+        따라서 장기간의 계절적 변화나 연도별 차이까지
+        설명하기에는 한계가 있다.
+        """)
+
+        st.subheader("2. 변수 통제의 한계")
+
+        st.write("""
+        오존 농도는 기온과 일사량뿐 아니라
+        질소산화물, 휘발성유기화합물, 풍속 등
+        다양한 요인의 영향을 받는다.
+
+        이러한 변수를 모두 수집하고 통제하지 못했으므로
+        기온과 일사량의 독립적인 영향을 확정하기 어렵다.
+        """)
+
+        st.subheader("3. 자료 결합의 한계")
+
+        st.write("""
+        대기오염 측정소와 기상 관측 지점의 위치가
+        완전히 일치하지 않을 수 있다.
+
+        또한 시간별 관측 자료의 결측 및 시간 불일치로 인해
+        일부 데이터가 분석에서 제외될 수 있다.
+        """)
+
+        st.subheader("4. 잘못 해석할 경우의 문제")
+
+        st.write("""
+        기온이 높아질수록 오존 농도가 반드시 증가하거나
+        감소한다고 단정하면 대기 중 오존 생성 원인을
+        잘못 이해할 수 있다.
+
+        또한 기온만으로 오존주의보 발생 가능성을
+        판단하는 오류가 생길 수 있다.
+        """)
+
+
+        # ==================================
+        # 17. 원자료 다운로드
+        # ==================================
+
+        st.divider()
+
+        st.header("Ⅸ. 분석 자료 다운로드")
+
+        csv = data.to_csv(
+            index=False,
+            encoding="utf-8-sig"
+        )
+
+        st.download_button(
+            label="결합된 분석 데이터 CSV 다운로드",
+            data=csv,
+            file_name="2025_ozone_weather_analysis.csv",
+            mime="text/csv"
+        )
+
+        st.success(
+            "분석이 완료되었습니다!"
+        )
+
+    except Exception as e:
+
+        st.error(
+            f"분석 중 오류가 발생했습니다: {e}"
+        )
+
+        st.write("""
+        확인 사항:
+        1. 엑셀 파일에 측정일시와 오존 농도 열이 있는지 확인
+        2. 지역명이 올바른지 확인
+        3. 인터넷 연결 상태 확인
+        4. 측정소와 기상 자료의 위치가 적절히 대응하는지 확인
+        """)
+
+else:
+
+    st.info(
+        "분석을 시작하려면 2025년 6월, 7월, 8월 "
+        "에어코리아 엑셀 파일을 업로드해 주세요."
+    )
+
+    st.markdown("""
+    **분석에 사용되는 변수**
+
+    | 구분 | 변수 |
+    |---|---|
+    | 독립변수 | 기온, 일사량 |
+    | 종속변수 | 오존 농도 |
+    | 추가 변수 | 풍속, 이산화질소 |
+    | 분석 방법 | 단순선형회귀, 다중선형회귀 |
+    """)
