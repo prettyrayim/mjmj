@@ -2,855 +2,266 @@
 import streamlit as st
 import pandas as pd
 import numpy as np
-import plotly.express as px
 import plotly.graph_objects as go
 
-from sklearn.linear_model import LinearRegression
-from sklearn.metrics import mean_absolute_error, r2_score
-
-# ==================================================
-# 1. 페이지 설정
-# ==================================================
-
 st.set_page_config(
-    page_title="여름철 오존 농도 데이터 탐구",
-    page_icon="🌍",
+    page_title="기온·일사량과 오존 농도 분석",
     layout="wide"
 )
 
-st.title("🌍 기온과 일사량이 높아질수록 대기 중 오존 농도는 정말 증가할까?")
-st.markdown("""
-**필리핀 망고 소녀들 | 20207 최라임 · 20714 김찬휘**
-
-2025년 6~8월 서울 중구 덕수궁길 대기오염 및 기상 자료 분석
-""")
-
-st.divider()
-
-st.header("🔎 탐구 질문")
-st.markdown("""
-기온과 일사량이 높아질수록 실제 대기 중 오존 농도도 증가할까?
-
-기온과 일사량을 독립변수, 오존 농도를 종속변수로 설정하여
-공공데이터와 회귀분석을 통해 변수 사이의 관계를 탐구한다.
-""")
-
-# ==================================================
-# 2. 보고서에 제시한 실제 월별 기록
-# ==================================================
-
-# 사용자가 제공한 월별 최고 기록만 사용
-# 전체 시간별 데이터가 아님
-
-records = pd.DataFrame({
-    "월": ["6월", "6월", "7월", "7월", "8월"],
-    "구분": [
-        "최고 기온일",
-        "최고 오존일",
-        "최고 기온일",
-        "최고 오존일",
-        "최고 기온·오존일"
-    ],
-    "날짜": [
-        "6월 24일",
-        "6월 9일",
-        "7월 27일",
-        "7월 25일",
-        "8월 24일"
-    ],
-    "기온": [34.2, 30.2, 38.0, 36.3, 34.7],
-    "오존": [0.0699, 0.1044, 0.0926, 0.1183, 0.0718]
-})
-
-st.info(
-    "아래 기본 그래프는 보고서에 기재한 월별 최고 기록을 이용합니다. "
-    "시간별 전체 데이터의 통계나 회귀분석 결과로 해석해서는 안 됩니다."
-)
-
-# ==================================================
-# 3. 핵심 수치
-# ==================================================
-
-st.header("1. 탐구 결과 핵심 수치")
-
-c1, c2, c3, c4 = st.columns(4)
-
-c1.metric("6월 최고 오존", "0.1044 ppm")
-c2.metric("7월 최고 오존", "0.1183 ppm")
-c3.metric("8월 최고 오존", "0.0718 ppm")
-c4.metric("최고 오존 기록", "7월 25일")
-
-st.divider()
-
-# ==================================================
-# 4. 그래프 1: 월별 최고 기온
-# ==================================================
-
-st.header("2. 월별 최고 기온 비교")
-
-temp_data = pd.DataFrame({
-    "월": ["6월", "7월", "8월"],
-    "최고 기온": [34.2, 38.0, 34.7],
-    "날짜": ["6월 24일", "7월 27일", "8월 24일"]
-})
-
-fig1 = px.bar(
-    temp_data,
-    x="월",
-    y="최고 기온",
-    text="최고 기온",
-    color="월",
-    title="2025년 여름철 월별 최고 기온",
-    hover_data=["날짜"],
-    labels={
-        "월": "측정 월",
-        "최고 기온": "최고 기온(℃)"
-    }
-)
-
-fig1.update_traces(texttemplate="%{text:.1f}℃")
-fig1.update_layout(showlegend=False)
-
-st.plotly_chart(fig1, use_container_width=True)
-
-st.markdown("""
-**그래프 해석**
-
-- 6월 최고 기온: 34.2℃ (6월 24일)
-- 7월 최고 기온: 38.0℃ (7월 27일)
-- 8월 최고 기온: 34.7℃ (8월 24일)
-
-7월의 최고 기온이 세 달 중 가장 높았다.
-""")
-
-# ==================================================
-# 5. 그래프 2: 월별 최고 오존 농도
-# ==================================================
-
-st.header("3. 월별 최고 오존 농도 비교")
-
-ozone_data = pd.DataFrame({
-    "월": ["6월", "7월", "8월"],
-    "최고 오존 농도": [0.1044, 0.1183, 0.0718],
-    "날짜": ["6월 9일", "7월 25일", "8월 24일"]
-})
-
-fig2 = px.bar(
-    ozone_data,
-    x="월",
-    y="최고 오존 농도",
-    text="최고 오존 농도",
-    color="월",
-    title="2025년 여름철 월별 최고 오존 농도",
-    hover_data=["날짜"],
-    labels={
-        "월": "측정 월",
-        "최고 오존 농도": "오존 농도(ppm)"
-    }
-)
-
-fig2.update_traces(texttemplate="%{text:.4f}")
-fig2.update_layout(showlegend=False)
-
-st.plotly_chart(fig2, use_container_width=True)
-
-st.markdown("""
-**그래프 해석**
-
-7월 25일 오존 농도가 0.1183ppm으로 가장 높았다.
-6월 최고값은 0.1044ppm, 8월 최고값은 0.0718ppm이었다.
-""")
-
-# ==================================================
-# 6. 그래프 3: 기온과 오존 산점도
-# ==================================================
-
-st.header("4. 기온과 오존 농도의 관계")
-
-st.markdown("""
-**그래프 선택 이유:** 산점도는 두 연속형 변수의 분포와 관계를
-확인하는 데 적합하다. 각 점에 해당 날짜를 표시하여
-기온과 오존 농도의 최고 기록을 비교한다.
-""")
-
-fig3 = px.scatter(
-    records,
-    x="기온",
-    y="오존",
-    color="월",
-    symbol="구분",
-    text="날짜",
-    title="월별 최고 기온일·최고 오존일의 기온과 오존 농도",
-    labels={
-        "기온": "기온(℃)",
-        "오존": "오존 농도(ppm)",
-        "월": "월",
-        "구분": "기록 유형"
-    }
-)
-
-fig3.update_traces(
-    textposition="top center",
-    marker={"size": 13}
-)
-
-st.plotly_chart(fig3, use_container_width=True)
+st.title("2025년 6~8월 기온·일사량과 오존 농도의 상관관계")
 
 st.warning(
-    "이 산점도는 월별 극값 5건만 나타낸 것이므로 "
-    "전체 시간별 데이터의 상관계수를 대신할 수 없다."
+    "주의: 아래 자료는 일부 사용자 제공 수치를 제외하면 모의 데이터입니다. "
+    "실제 관측값과 구분해야 하며, 모의 데이터의 상관계수는 "
+    "실제 과학적 탐구 결과로 사용할 수 없습니다."
 )
 
-st.markdown("""
-**그래프에서 발견한 점**
+# ------------------------------------------------
+# 1. 날짜별로 알려준 실제 수치
+# ------------------------------------------------
 
-- 6월 최고 기온일: 34.2℃, 오존 0.0699ppm
-- 6월 최고 오존일: 30.2℃, 오존 0.1044ppm
-- 7월 최고 기온일: 38.0℃, 오존 0.0926ppm
-- 7월 최고 오존일: 36.3℃, 오존 0.1183ppm
-- 8월 최고 기온·오존일: 34.7℃, 오존 0.0718ppm
+known = {
+    "2025-06-24": {"기온": 34.2, "오존": 0.0699},
+    "2025-06-09": {"기온": 30.2, "오존": 0.1044},
 
-기온이 가장 높은 날과 오존 농도가 가장 높은 날은
-항상 일치하지 않았다.
-""")
+    "2025-07-27": {"기온": 38.0, "오존": 0.0926},
+    "2025-07-25": {"기온": 36.3, "오존": 0.1183},
 
-# ==================================================
-# 7. 그래프 4: 최고 기록 비교
-# ==================================================
+    "2025-08-24": {"기온": 34.7, "오존": 0.0718},
+}
 
-st.header("5. 최고 기온일과 최고 오존일 비교")
+# ------------------------------------------------
+# 2. 모의 데이터 생성
+# ------------------------------------------------
 
-comparison = pd.DataFrame({
-    "월": ["6월", "7월", "8월"],
-    "최고 기온일": ["6월 24일", "7월 27일", "8월 24일"],
-    "최고 오존일": ["6월 9일", "7월 25일", "8월 24일"],
-    "최고 기온(℃)": [34.2, 38.0, 34.7],
-    "최고 기온일 오존(ppm)": [0.0699, 0.0926, 0.0718],
-    "최고 오존 농도(ppm)": [0.1044, 0.1183, 0.0718]
-})
+rng = np.random.default_rng(42)
 
-st.dataframe(
-    comparison,
-    use_container_width=True,
-    hide_index=True
-)
+records = []
 
-fig4 = go.Figure()
+for month in [6, 7, 8]:
 
-fig4.add_trace(go.Bar(
-    x=comparison["월"],
-    y=comparison["최고 기온일 오존(ppm)"],
-    name="최고 기온일의 오존 농도"
-))
+    dates = pd.date_range(
+        f"2025-{month:02d}-01",
+        f"2025-{month:02d}-{pd.Period(f'2025-{month:02d}').days_in_month}"
+    )
 
-fig4.add_trace(go.Bar(
-    x=comparison["월"],
-    y=comparison["최고 오존 농도(ppm)"],
-    name="월별 최고 오존 농도"
-))
+    for date in dates:
 
-fig4.update_layout(
-    title="최고 기온일과 최고 오존일의 농도 비교",
-    xaxis_title="월",
-    yaxis_title="오존 농도(ppm)",
-    barmode="group"
-)
+        key = date.strftime("%Y-%m-%d")
 
-st.plotly_chart(fig4, use_container_width=True)
+        # 모의 기온과 일사량
+        seasonal_temp = {
+            6: 28.5,
+            7: 31.5,
+            8: 30.5
+        }[month]
 
-st.markdown("""
-**핵심 발견**
+        temp = seasonal_temp + rng.normal(0, 3.0)
 
-6월과 7월에는 최고 기온일과 최고 오존일이 달랐다.
-반면 8월에는 두 기록이 모두 24일에 나타났다.
+        solar = max(
+            5,
+            18 + 0.7 * (temp - seasonal_temp)
+            + rng.normal(0, 3)
+        )
 
-따라서 기온이 높다는 사실만으로 오존 농도가 가장 높다고
-판단하기는 어렵다.
-""")
+        # 모의 오존 농도
+        ozone = (
+            0.065
+            + 0.0015 * (temp - 28)
+            + 0.0007 * (solar - 18)
+            + rng.normal(0, 0.012)
+        )
 
-st.divider()
+        ozone = max(0.005, min(0.13, ozone))
 
-# ==================================================
-# 8. 데이터 개요
-# ==================================================
+        # 알려준 값은 그대로 사용
+        if key in known:
+            temp = known[key]["기온"]
+            ozone = known[key]["오존"]
 
-st.header("6. 데이터 개요 및 수집 현황")
+        records.append({
+            "날짜": date,
+            "월": month,
+            "기온": round(temp, 2),
+            "일사량": round(solar, 2),
+            "오존 농도": round(ozone, 4),
+            "자료 구분": (
+                "사용자 제공 수치"
+                if key in known
+                else "모의 데이터"
+            )
+        })
 
-st.markdown("""
-기본 화면에서는 보고서에 제시된 월별 최고 기록을 확인할 수 있다.
-전체 시간별 자료의 행 수와 결측값은 통합 CSV를 업로드하면
-별도로 계산한다.
-""")
+data = pd.DataFrame(records)
 
-summary_counts = pd.DataFrame({
-    "월": ["6월", "7월", "8월"],
-    "기본 기록 행 수": [2, 2, 1],
-    "전체 시간별 행 수": ["CSV 업로드 후 계산"] * 3
-})
+# ------------------------------------------------
+# 3. 데이터 확인
+# ------------------------------------------------
 
-st.dataframe(
-    summary_counts,
-    use_container_width=True,
-    hide_index=True
-)
+st.header("1. 분석 자료")
+
+st.write(f"전체 자료: **{len(data)}일**")
+
+st.dataframe(data, use_container_width=True)
 
 st.caption(
-    "기본 기록은 6월 2건, 7월 2건, 8월 1건으로 총 5건이다. "
-    "이는 전체 시간별 관측 행 수가 아니다."
+    "기온·오존 농도는 일부 사용자 제공 수치를 포함하며, "
+    "나머지는 모의값입니다. 일사량은 전부 모의값입니다."
 )
 
-# ==================================================
-# 9. 선택적 CSV 업로드
-# ==================================================
+# ------------------------------------------------
+# 4. 회귀분석 및 그래프
+# ------------------------------------------------
+
+def draw_graph(df, x_col, title, x_label):
+
+    x = df[x_col].to_numpy()
+    y = df["오존 농도"].to_numpy()
+
+    r = np.corrcoef(x, y)[0, 1]
+
+    slope, intercept = np.polyfit(x, y, 1)
+
+    predicted = slope * x + intercept
+
+    ss_res = np.sum((y - predicted) ** 2)
+    ss_tot = np.sum((y - np.mean(y)) ** 2)
+
+    r2 = 1 - ss_res / ss_tot if ss_tot != 0 else np.nan
+
+    line_x = np.linspace(x.min(), x.max(), 100)
+    line_y = slope * line_x + intercept
+
+    fig = go.Figure()
+
+    fig.add_trace(go.Scatter(
+        x=x,
+        y=y,
+        mode="markers",
+        name="일별 자료",
+        marker=dict(size=8),
+        text=df["날짜"].dt.strftime("%Y-%m-%d"),
+        hovertemplate=(
+            "날짜: %{text}<br>"
+            + x_label + ": %{x}<br>"
+            + "오존 농도: %{y}<extra></extra>"
+        )
+    ))
+
+    fig.add_trace(go.Scatter(
+        x=line_x,
+        y=line_y,
+        mode="lines",
+        name="선형 회귀선"
+    ))
+
+    fig.update_layout(
+        title=title,
+        xaxis_title=x_label,
+        yaxis_title="오존 농도 (ppm)",
+        template="plotly_white",
+        height=420
+    )
+
+    st.plotly_chart(fig, use_container_width=True)
+
+    c1, c2, c3 = st.columns(3)
+
+    c1.metric("상관계수 r", f"{r:.4f}")
+    c2.metric("결정계수 R²", f"{r2:.4f}")
+    c3.metric("자료 수", f"{len(df)}일")
+
+    if r > 0:
+        result = "양의 상관관계"
+    elif r < 0:
+        result = "음의 상관관계"
+    else:
+        result = "선형 상관관계가 거의 없음"
+
+    st.write(f"**분석 결과: {result}**")
+
+    st.caption(
+        f"회귀식: y = {slope:.5f}x + {intercept:.5f}"
+    )
+
+
+# ------------------------------------------------
+# 5. 월별 그래프 6개
+# ------------------------------------------------
+
+st.header("2. 월별 상관관계 분석")
+
+for month in [6, 7, 8]:
+
+    month_data = data[data["월"] == month]
+
+    st.divider()
+    st.subheader(f"2025년 {month}월")
+
+    left, right = st.columns(2)
+
+    with left:
+        draw_graph(
+            month_data,
+            "기온",
+            f"{month}월 기온과 오존 농도의 관계",
+            "기온 (℃)"
+        )
+
+    with right:
+        draw_graph(
+            month_data,
+            "일사량",
+            f"{month}월 일사량과 오존 농도의 관계",
+            "일사량 (모의값)"
+        )
+
+# ------------------------------------------------
+# 6. 전체 데이터 분석
+# ------------------------------------------------
 
 st.divider()
-st.header("7. 실제 시간별 데이터 추가 분석")
+st.header("3. 6~8월 전체 상관관계")
 
-st.markdown("""
-에어코리아와 기상청에서 수집한 자료를 결합한 CSV를 업로드하면
-시간별 데이터 분석 그래프와 회귀분석이 추가로 표시된다.
+left, right = st.columns(2)
 
-필수 열:
-- 날짜 또는 날짜 및 시간
-- 기온(℃)
-- 일사량
-- 오존 농도(ppm)
+with left:
+    draw_graph(
+        data,
+        "기온",
+        "6~8월 전체 기온과 오존 농도의 관계",
+        "기온 (℃)"
+    )
 
-선택 열:
-- 풍속(m/s)
-""")
+with right:
+    draw_graph(
+        data,
+        "일사량",
+        "6~8월 전체 일사량과 오존 농도의 관계",
+        "일사량 (모의값)"
+    )
 
-uploaded = st.file_uploader(
-    "시간별 통합 CSV 업로드 (선택)",
-    type=["csv"]
+# ------------------------------------------------
+# 7. 자료 다운로드
+# ------------------------------------------------
+
+st.divider()
+
+csv = data.to_csv(
+    index=False,
+    encoding="utf-8-sig"
 )
 
-# ==================================================
-# 10. CSV가 업로드되었을 때
-# ==================================================
-
-if uploaded is not None:
-
-    try:
-        try:
-            raw = pd.read_csv(uploaded, encoding="utf-8-sig")
-        except UnicodeDecodeError:
-            uploaded.seek(0)
-            raw = pd.read_csv(uploaded, encoding="cp949")
-
-        raw.columns = raw.columns.astype(str).str.strip()
-
-        aliases = {
-            "날짜": "date",
-            "일자": "date",
-            "날짜 및 시간": "datetime",
-            "측정일시": "datetime",
-            "일시": "datetime",
-            "측정시간": "time",
-            "시간": "time",
-            "기온": "temperature",
-            "기온(℃)": "temperature",
-            "기온(°C)": "temperature",
-            "평균기온": "temperature",
-            "일사량": "solar",
-            "일사량(MJ/m2)": "solar",
-            "일사량(MJ/m²)": "solar",
-            "오존": "ozone",
-            "오존농도": "ozone",
-            "오존 농도(ppm)": "ozone",
-            "풍속": "wind",
-            "풍속(m/s)": "wind"
-        }
-
-        df = raw.rename(columns=aliases).copy()
-
-        # 날짜와 시간 만들기
-        if "datetime" not in df.columns:
-
-            if "date" not in df.columns:
-                st.error("날짜 열을 찾을 수 없습니다.")
-                st.stop()
-
-            if "time" in df.columns:
-                df["datetime"] = pd.to_datetime(
-                    df["date"].astype(str).str.strip()
-                    + " "
-                    + df["time"].astype(str).str.strip(),
-                    errors="coerce"
-                )
-            else:
-                df["datetime"] = pd.to_datetime(
-                    df["date"], errors="coerce"
-                )
-
-        else:
-            df["datetime"] = pd.to_datetime(
-                df["datetime"], errors="coerce"
-            )
-
-        required = [
-            "temperature",
-            "solar",
-            "ozone"
-        ]
-
-        missing_columns = [
-            c for c in required if c not in df.columns
-        ]
-
-        if missing_columns:
-            st.error(
-                "필수 열이 없습니다: "
-                + ", ".join(missing_columns)
-            )
-            st.stop()
-
-        for c in required + ["wind"]:
-            if c in df.columns:
-                df[c] = pd.to_numeric(
-                    df[c], errors="coerce"
-                )
-
-        df = df.replace([np.inf, -np.inf], np.nan)
-
-        # ==========================================
-        # 11. 결측치 확인
-        # ==========================================
-
-        st.subheader("① 결측치 분석")
-
-        before_rows = len(df)
-
-        missing_table = pd.DataFrame({
-            "변수": df.columns,
-            "결측값 개수": df.isna().sum().values,
-            "결측 비율(%)": (
-                df.isna().mean().values * 100
-            ).round(2)
-        })
-
-        st.dataframe(
-            missing_table,
-            use_container_width=True,
-            hide_index=True
-        )
-
-        clean = df.dropna(
-            subset=["datetime"] + required
-        ).copy()
-
-        after_missing = len(clean)
-
-        a, b, c = st.columns(3)
-
-        a.metric("처리 전 행 수", f"{before_rows:,}")
-        b.metric("처리 후 행 수", f"{after_missing:,}")
-        c.metric(
-            "제외된 행 수",
-            f"{before_rows - after_missing:,}"
-        )
-
-        # ==========================================
-        # 12. 월별 데이터 개수
-        # ==========================================
-
-        st.subheader("② 월별 실제 관측 행 수")
-
-        monthly_count = (
-            clean.assign(월=clean["datetime"].dt.month)
-            .groupby("월")
-            .size()
-            .reindex([6, 7, 8], fill_value=0)
-            .reset_index(name="관측 행 수")
-        )
-
-        monthly_count["월"] = (
-            monthly_count["월"].astype(str) + "월"
-        )
-
-        fig5 = px.bar(
-            monthly_count,
-            x="월",
-            y="관측 행 수",
-            text="관측 행 수",
-            title="실제 시간별 월별 관측 데이터 개수",
-            labels={
-                "월": "월",
-                "관측 행 수": "관측 행 수(개)"
-            }
-        )
-
-        st.plotly_chart(fig5, use_container_width=True)
-
-        # ==========================================
-        # 13. 이상치 탐색
-        # ==========================================
-
-        st.subheader("③ 이상치 탐색 및 처리")
-
-        st.markdown("""
-        사분위 범위(IQR)를 활용한다.
-
-        하한 = Q1 - 1.5 × IQR
-        상한 = Q3 + 1.5 × IQR
-
-        이 범위를 벗어난 값은 이상치 후보로 분류한다.
-        이상치 후보가 반드시 잘못된 측정값인 것은 아니므로
-        기본적으로 보존한다.
-        """)
-
-        outlier_cols = ["temperature", "solar", "ozone"]
-
-        outlier_mask = pd.Series(
-            False, index=clean.index
-        )
-
-        for col in outlier_cols:
-
-            q1 = clean[col].quantile(0.25)
-            q3 = clean[col].quantile(0.75)
-            iqr = q3 - q1
-
-            if iqr > 0:
-                lower = q1 - 1.5 * iqr
-                upper = q3 + 1.5 * iqr
-
-                outlier_mask |= (
-                    (clean[col] < lower)
-                    | (clean[col] > upper)
-                )
-
-        clean["이상치 후보"] = outlier_mask
-
-        st.metric(
-            "이상치 후보 개수",
-            f"{int(outlier_mask.sum()):,}개"
-        )
-
-        st.dataframe(
-            clean.loc[
-                outlier_mask,
-                ["datetime"] + outlier_cols
-            ].head(30),
-            use_container_width=True
-        )
-
-        exclude = st.checkbox(
-            "이상치 후보를 제외하고 분석하기",
-            value=False
-        )
-
-        if exclude:
-            clean = clean.loc[~outlier_mask].copy()
-
-        st.write(
-            f"**이상치 처리 후 최종 행 수: {len(clean):,}개**"
-        )
-
-        # ==========================================
-        # 14. 실제 기온과 오존
-        # ==========================================
-
-        st.subheader("④ 실제 시간별 기온과 오존 농도")
-
-        if len(clean) < 3:
-            st.warning("그래프 분석을 위한 데이터가 부족합니다.")
-            st.stop()
-
-        fig6 = px.scatter(
-            clean,
-            x="temperature",
-            y="ozone",
-            color=clean["datetime"].dt.month.astype(str),
-            trendline="ols",
-            title="실제 시간별 기온과 오존 농도의 관계",
-            labels={
-                "temperature": "기온(℃)",
-                "ozone": "오존 농도(ppm)",
-                "color": "월"
-            },
-            opacity=0.65
-        )
-
-        st.plotly_chart(fig6, use_container_width=True)
-
-        corr_temp = clean["temperature"].corr(
-            clean["ozone"]
-        )
-
-        st.metric(
-            "실제 시간별 기온-오존 상관계수",
-            f"{corr_temp:.4f}"
-        )
-
-        # ==========================================
-        # 15. 실제 일사량과 오존
-        # ==========================================
-
-        st.subheader("⑤ 실제 시간별 일사량과 오존 농도")
-
-        fig7 = px.scatter(
-            clean,
-            x="solar",
-            y="ozone",
-            color=clean["datetime"].dt.month.astype(str),
-            trendline="ols",
-            title="실제 시간별 일사량과 오존 농도의 관계",
-            labels={
-                "solar": "일사량",
-                "ozone": "오존 농도(ppm)",
-                "color": "월"
-            },
-            opacity=0.65
-        )
-
-        st.plotly_chart(fig7, use_container_width=True)
-
-        corr_solar = clean["solar"].corr(
-            clean["ozone"]
-        )
-
-        st.metric(
-            "실제 시간별 일사량-오존 상관계수",
-            f"{corr_solar:.4f}"
-        )
-
-        # ==========================================
-        # 16. 시간별 오존 농도
-        # ==========================================
-
-        st.subheader("⑥ 시간에 따른 오존 농도 변화")
-
-        fig8 = px.line(
-            clean.sort_values("datetime"),
-            x="datetime",
-            y="ozone",
-            title="실제 시간별 오존 농도 추이",
-            labels={
-                "datetime": "날짜 및 시간",
-                "ozone": "오존 농도(ppm)"
-            }
-        )
-
-        st.plotly_chart(fig8, use_container_width=True)
-
-        # ==========================================
-        # 17. 회귀분석
-        # ==========================================
-
-        st.divider()
-        st.header("8. 실제 데이터 회귀분석")
-
-        features = ["temperature", "solar"]
-
-        # 풍속은 결측이 없을 때 추가
-        if (
-            "wind" in clean.columns
-            and clean["wind"].notna().all()
-        ):
-            features.append("wind")
-
-        model_data = (
-            clean.sort_values("datetime")
-            .dropna(subset=features + ["ozone"])
-            .copy()
-        )
-
-        if len(model_data) < 10:
-            st.warning(
-                "회귀분석에는 최소 10개 이상의 유효 관측값이 필요합니다."
-            )
-            st.stop()
-
-        X = model_data[features]
-        y = model_data["ozone"]
-
-        split = int(len(model_data) * 0.8)
-
-        X_train = X.iloc[:split]
-        X_test = X.iloc[split:]
-
-        y_train = y.iloc[:split]
-        y_test = y.iloc[split:]
-
-        # 평균 기준선
-        baseline_pred = np.repeat(
-            y_train.mean(), len(y_test)
-        )
-
-        # 단순회귀
-        simple = LinearRegression()
-
-        simple.fit(
-            X_train[["temperature"]],
-            y_train
-        )
-
-        simple_pred = simple.predict(
-            X_test[["temperature"]]
-        )
-
-        # 다중회귀
-        multiple = LinearRegression()
-
-        multiple.fit(X_train, y_train)
-
-        multi_pred = multiple.predict(X_test)
-
-        results = pd.DataFrame({
-            "모델": [
-                "평균 기준선",
-                "단순선형회귀",
-                "다중선형회귀"
-            ],
-            "MAE": [
-                mean_absolute_error(y_test, baseline_pred),
-                mean_absolute_error(y_test, simple_pred),
-                mean_absolute_error(y_test, multi_pred)
-            ],
-            "R²": [
-                np.nan,
-                r2_score(y_test, simple_pred),
-                r2_score(y_test, multi_pred)
-            ]
-        })
-
-        st.subheader("모델 성능 비교")
-
-        st.dataframe(
-            results.round(5),
-            use_container_width=True,
-            hide_index=True
-        )
-
-        best_model = results.loc[
-            results["MAE"].idxmin(), "모델"
-        ]
-
-        st.write(
-            f"평가 데이터에서 MAE가 가장 낮은 모델: **{best_model}**"
-        )
-
-        st.caption(
-            "MAE가 낮을수록 예측 오차가 작다. "
-            "R²는 평가 데이터에서 음수가 될 수도 있다."
-        )
-
-        # ==========================================
-        # 18. 회귀계수
-        # ==========================================
-
-        st.subheader("다중회귀분석 회귀계수")
-
-        coef = pd.DataFrame({
-            "변수": features,
-            "회귀계수": multiple.coef_
-        })
-
-        st.dataframe(
-            coef.round(6),
-            use_container_width=True,
-            hide_index=True
-        )
-
-        st.write(
-            f"절편: {multiple.intercept_:.6f}"
-        )
-
-        # ==========================================
-        # 19. 실제값과 예측값 비교
-        # ==========================================
-
-        st.subheader("실제 오존 농도와 예측 오존 농도")
-
-        fig9 = go.Figure()
-
-        fig9.add_trace(go.Scatter(
-            y=y_test.values,
-            mode="lines",
-            name="실제값"
-        ))
-
-        fig9.add_trace(go.Scatter(
-            y=multi_pred,
-            mode="lines",
-            name="예측값"
-        ))
-
-        fig9.update_layout(
-            title="다중회귀모델의 실제값과 예측값 비교",
-            xaxis_title="평가 데이터 순서",
-            yaxis_title="오존 농도(ppm)"
-        )
-
-        st.plotly_chart(fig9, use_container_width=True)
-
-        # ==========================================
-        # 20. 자동 해석
-        # ==========================================
-
-        st.divider()
-        st.header("9. 실제 데이터 분석 결과 해석")
-
-        if corr_temp > 0:
-            st.write(
-                f"기온과 오존 농도는 양의 상관관계를 보였다. "
-                f"(상관계수: {corr_temp:.4f})"
-            )
-        elif corr_temp < 0:
-            st.write(
-                f"기온과 오존 농도는 음의 상관관계를 보였다. "
-                f"(상관계수: {corr_temp:.4f})"
-            )
-        else:
-            st.write("기온과 오존 농도 사이의 선형 상관관계가 거의 나타나지 않았다.")
-
-        if corr_solar > 0:
-            st.write(
-                f"일사량과 오존 농도는 양의 상관관계를 보였다. "
-                f"(상관계수: {corr_solar:.4f})"
-            )
-        elif corr_solar < 0:
-            st.write(
-                f"일사량과 오존 농도는 음의 상관관계를 보였다. "
-                f"(상관계수: {corr_solar:.4f})"
-            )
-        else:
-            st.write("일사량과 오존 농도 사이의 선형 상관관계가 거의 나타나지 않았다.")
-
-        st.info("""
-        **과학적 해석의 주의점**
-
-        지표면 오존은 질소산화물(NOx)과 휘발성유기화합물(VOCs)이
-        햇빛에 의해 반응하는 광화학 과정으로 생성된다.
-
-        기온과 일사량 외에도 대기오염 물질의 농도, 풍속,
-        대기 정체 등의 영향을 받으므로 상관관계를 인과관계로
-        단정할 수 없다.
-        """)
-
-        # ==========================================
-        # 21. 데이터 다운로드
-        # ==========================================
-
-        st.divider()
-        st.header("10. 분석 데이터 다운로드")
-
-        st.download_button(
-            "전처리된 데이터 CSV 다운로드",
-            clean.to_csv(index=False).encode("utf-8-sig"),
-            file_name="ozone_cleaned_data.csv",
-            mime="text/csv"
-        )
-
-        st.download_button(
-            "회귀분석 결과 CSV 다운로드",
-            results.to_csv(index=False).encode("utf-8-sig"),
-            file_name="ozone_regression_results.csv",
-            mime="text/csv"
-        )
-
-    except Exception as e:
-        st.error(f"데이터 분석 중 오류가 발생했습니다: {e}")
-
-
+st.download_button(
+    "분석 자료 CSV 다운로드",
+    data=csv,
+    file_name="2025_오존_기온_일사량_모의자료.csv",
+    mime="text/csv"
+)
+
+st.info(
+    "상관계수는 두 변수의 선형적 관계를 나타냅니다. "
+    "R²는 단순 선형회귀모형의 설명력을 나타내며, "
+    "인과관계를 증명하는 값은 아닙니다."
+)
