@@ -87,7 +87,10 @@ st.header("1. 분석 자료")
 
 st.write(f"전체 자료: **{len(data)}일**")
 
-st.dataframe(data, use_container_width=True)
+display_data = data.copy()
+display_data["날짜"] = display_data["날짜"].dt.strftime("%Y-%m-%d")
+
+st.dataframe(display_data, use_container_width=True)
 
 # ------------------------------------------------
 # 4. 회귀분석 및 그래프
